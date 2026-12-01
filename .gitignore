@@ -1,0 +1,7 @@
+backend/target/
+backend/private-data/
+backend/.env
+frontend/node_modules/
+frontend/dist/
+.DS_Store
+.claude/
