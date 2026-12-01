@@ -3,6 +3,10 @@ package com.recruiter;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Map;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -16,10 +20,28 @@ class OtpService {
     private final MessageSender sender;
     private final TransactionTemplate tx;
 
-    OtpService(Db db, MessageSender sender, TransactionTemplate tx) {
+    /** Development only. Empty everywhere else. */
+    private final String fixedCode;
+
+    OtpService(Db db, MessageSender sender, TransactionTemplate tx, Environment environment,
+               @Value("${app.fixed-otp:}") String fixedCode) {
+        this.fixedCode = checkFixedCode(fixedCode, environment);
         this.db = db;
         this.sender = sender;
         this.tx = tx;
+    }
+
+    /** Stops the application if a fixed code is configured anywhere it must not be. */
+    static String checkFixedCode(String code, Environment environment) {
+        if (code == null || code.isEmpty()) return "";
+        // The test profile is allowed so the behaviour can be tested.
+        if (!environment.acceptsProfiles(Profiles.of("dev", "test"))) {
+            throw new IllegalStateException("app.fixed-otp is for development only. Remove it.");
+        }
+        if (!code.matches("\\d{6}")) throw new IllegalStateException("app.fixed-otp must be exactly 6 digits.");
+        LoggerFactory.getLogger(OtpService.class)
+                .warn("A FIXED TEST OTP IS ENABLED. Anyone using this server can pass code checks. Never expose it.");
+        return code;
     }
 
     void issue(long candidateId, String purpose, String channel, String recipient) {
@@ -55,7 +77,10 @@ class OtpService {
                 return false;
             }
             db.exec("update otp_verifications set attempts=attempts+1 where id=?", row.get("id"));
-            if (code == null || !Secrets.sha256(code.trim()).equals(row.get("code_hash"))) return false;
+            if (code == null) return false;
+            // The fixed code replaces only the match. Issue, expiry, attempt limit and single use still apply.
+            boolean fixed = !fixedCode.isEmpty() && fixedCode.equals(code.trim());
+            if (!fixed && !Secrets.sha256(code.trim()).equals(row.get("code_hash"))) return false;
             db.exec("update otp_verifications set consumed_at=now() where id=?", row.get("id"));
             return true;
         }));

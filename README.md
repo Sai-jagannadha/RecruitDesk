@@ -7,6 +7,29 @@ and accepted candidates take a timed exam with photo checks that HR reviews.
 > It sends no real email or SMS, and it does not match faces automatically.
 > See [Before using real candidate data](#before-using-real-candidate-data).
 
+## New developer quick start
+
+With [the required tools](#what-you-need) installed and PostgreSQL running:
+
+```bash
+git clone https://github.com/Sai-jagannadha/RecruitDesk.git
+cd RecruitDesk
+./setup.sh
+./start.sh
+```
+
+`setup.sh` checks your tools, creates the settings file with a random HR password, creates any missing
+databases and installs the frontend packages. It does not install tools, and it is safe to run again. Stop the app first, because it reinstalls the frontend packages.
+`start.sh` runs both servers until you press `Ctrl+C`.
+
+See your HR password with:
+
+```bash
+grep APP_ADMIN_PASSWORD backend/.env
+```
+
+**Test OTP:** use `123456` for any email or phone code. See [Test OTP](#test-otp).
+
 ## Contents
 
 - [Features](#features)
@@ -65,47 +88,22 @@ These steps were tried on macOS only. Run all commands from the project's main f
 
 ### First time only
 
-1. Download the project.
+Follow the [quick start](#new-developer-quick-start). To do the steps by hand instead:
 
-   ```bash
-   git clone https://github.com/Sai-jagannadha/RecruitDesk.git
-   ```
-
-   ```bash
-   cd RecruitDesk
-   ```
-
-2. Create the two databases. `recruiter` holds your data. `recruiter_test` is used by the tests.
-
-   ```bash
-   createdb recruiter
-   ```
-
-   ```bash
-   createdb recruiter_test
-   ```
-
-3. Create your settings file.
-
-   ```bash
-   cp -n backend/.env.example backend/.env
-   ```
-
-4. Open `backend/.env` and set `APP_ADMIN_PASSWORD` to a strong password.
-   With `APP_ADMIN_EMAIL`, it creates your first HR login when the backend starts.
-   If you leave it empty, no HR account is created. **Never upload `backend/.env`.**
-
-   If your PostgreSQL needs another user or password, set `DB_USER` and `DB_PASSWORD` there too.
-
-5. Install the frontend packages.
-
-   ```bash
-   npm --prefix frontend install
-   ```
+1. Create the databases `recruiter` (your data) and `recruiter_test` (used by tests) with `createdb`.
+2. Copy `backend/.env.example` to `backend/.env`, then set `APP_ADMIN_PASSWORD` to a strong password.
+   With `APP_ADMIN_EMAIL`, it creates your first HR login. If it is empty, no HR account is created.
+   **Never upload `backend/.env`.**
+3. If PostgreSQL needs another user or password, set `DB_USER` and `DB_PASSWORD` in that file.
+4. Run `npm --prefix frontend ci`.
 
 ## Run the app
 
-Use two terminal windows and keep both open.
+```bash
+./start.sh
+```
+
+Or run each server in its own terminal window:
 
 **Terminal 1: backend**
 
@@ -130,6 +128,20 @@ Database tables are created automatically. To stop a server, press `Ctrl+C` in i
 
 **HR login:** the email is `APP_ADMIN_EMAIL` (`hr@recruiter.test` in the example file) and the
 password is the one you set. Candidates have no password. They use one-time codes and a personal link.
+
+### Test OTP
+
+No real email or SMS sender is connected, so in development `123456` is accepted for email and phone codes
+at registration, exam entry and resume.
+
+- You must still have a code sent first. On the exam screen, select **Send email code** or **Send phone code**.
+- Expiry, the 5-try limit and the resend limits still apply.
+- The random codes still work and still appear in the outbox.
+- To turn it off, set `DEV_FIXED_OTP=` (empty) in `backend/.env` and restart.
+- It is configured only for the `dev` profile. The app refuses to start if it is configured
+  outside development or testing.
+
+**While it is on, anyone who can reach the server can pass these checks.** Keep development servers local.
 
 ### The development outbox
 
@@ -186,7 +198,7 @@ Your browser will ask for camera access. Allow it.
 
 | Problem | What to do |
 | --- | --- |
-| `Failed setting boot class path` | `JAVA_HOME` points to a damaged JDK. Reinstall it or point to a working one. On macOS, `run-dev.sh` tries the Java inside Android Studio if yours does not start. |
+| `Failed setting boot class path` | `JAVA_HOME` points to a damaged JDK. Reinstall it or point to a working one. `setup.sh` and `run-dev.sh` also look for other installed JDKs, including the one inside Android Studio. |
 | Port 8080 or 5173 is already in use | Stop the other program, or the earlier copy of this app, then start again. |
 | Database connection error | Check that PostgreSQL is running, the database exists, and the settings in `backend/.env` are right. |
 | Cannot log in to HR | After 5 failed attempts, wait 15 minutes. Editing `.env` does not change the password of an account that already exists. |
@@ -207,6 +219,9 @@ backend/
   .env.example                     settings template
 frontend/
   src/                             HR portal and candidate screens
+scripts/                           shared script helpers
+setup.sh                           one-time developer setup
+start.sh                           runs both servers
 ```
 
 **Backend tests.** These **erase and reuse the `recruiter_test` database**. They don't touch `recruiter`.
@@ -234,6 +249,7 @@ npm --prefix frontend run build
 ## Before using real candidate data
 
 - [ ] Connect real email and SMS services. No real `MessageSender` exists yet.
+- [ ] Run without the `dev` profile, so the test OTP `123456` is not loaded. Make sure `app.fixed-otp` is not set.
 - [ ] Get the consent notice approved. The current wording is a draft.
 - [ ] Set `RETENTION_DAYS`. At `0`, photos are kept until HR deletes the candidate.
 - [ ] Offer another route for candidates who cannot use a camera.

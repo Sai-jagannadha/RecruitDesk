@@ -9,7 +9,7 @@ export default function Outbox() {
   return (
     <main className="content">
       <p><Brand /></p>
-      <PageHeader title="Development outbox" subtitle="No email or SMS is sent in development. Messages appear here."
+      <PageHeader title="Development outbox" subtitle="No email or SMS is sent in development. Messages appear here. Unless turned off, the test code 123456 also works after a code is sent."
         action={<button onClick={load}>Refresh</button>} />
       <Card flush>
       <table>
